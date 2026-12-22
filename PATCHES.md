@@ -25,15 +25,31 @@ upstream's, unchanged; it is drawn in an area of about 60x20 and plays at
 
 ## Packaging
 
-- `asciiverse/build.sh`: the release build. One static binary, glibc,
-  ncursesw, gmp and the rest linked in, so players install nothing.
+- `asciiverse/build.sh`: the release build. On Linux one static binary,
+  glibc, ncursesw, gmp and the rest linked in, so players install nothing.
   Terminfo comes from the player's system, as for any curses program.
 - `asciiverse/cc-static.sh`: the linker GHC uses for that build; it names
   ncursesw and tinfo again at the end, which a static link needs after
   hscurses.
 - `.github/workflows/asciiverse-release.yml`: builds Linux x86-64 and
-  ARM64 on Ubuntu 22.04 with GHC 9.8.2, smoke-tests each binary, and
+  ARM64 on Ubuntu 22.04 and macOS Intel and ARM with GHC 9.8.2, smoke-tests each binary, and
   attaches archives and SHA256SUMS to the release.
+- macOS Intel and ARM (from the av.2 release on), each on its own
+  runner (GHC builds no cross compilers), against the system's ncurses:
+  `asciiverse/mac-ncurses-pc.sh` writes the `ncursesw.pc` the cabal file
+  asks pkg-config for, pointing at `/usr/lib/libncurses` (wide characters
+  included), so nothing from Homebrew is linked; the build fails if the
+  binary links anything outside the system.
+- Windows (tried 2026-12-22, not shipped): GHC 9.8.2 on windows-2025 with
+  MSYS2's UCRT64 ncurses, static (`asciiverse/win-ncurses.sh`: the
+  library under the names hscurses and the cabal file ask for, an
+  `ncursesw.pc`, MSYS2's pkg-config, `cabal.project.local` so hscurses
+  sees them, and the headers marked `NCURSES_STATIC`). hscurses then
+  builds, but the link fails: MSYS2's current ncurses calls `fstat64` and
+  other UCRT functions that the older mingw-w64 import libraries shipped
+  inside GHC 9.8.2 do not have. Next: build ncurses (or PDCurses) from
+  source with GHC's own bundled clang, or a newer GHC. GHC has no Windows
+  ARM64 build, so ARM64 would run the x64 one.
 - `asciiverse/smoke.py`: the smoke test (80x24, empty HOME, scratch
   `XDG_STATE_HOME`).
 - `asciiverse/fear-of-view.toml`, `.md`, `.cast`: the catalog manifest,

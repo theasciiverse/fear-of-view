@@ -3,10 +3,10 @@
 # attached to a GitHub release (hub/catalog/SCHEMA.md, release.source =
 # "github"). Runs on a pushed v* tag, or by hand for an existing tag.
 #
-# Each archive holds one static fearOfView binary (asciiverse/build.sh),
-# which needs no library on the player's machine, with the licence and
-# readme. Linux only: hscurses wants ncursesw through pkg-config, which
-# macOS has only from Homebrew, and Windows not at all.
+# Each archive holds one fearOfView binary (asciiverse/build.sh), which
+# needs no library the player's system lacks, with the licence and readme.
+# Linux x86-64 and ARM64 (static), macOS Intel and ARM (the system's
+# ncurses). No Windows yet: PATCHES.md says what was tried.
 
 name: asciiverse-release
 
@@ -35,13 +35,20 @@ jobs:
         include:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          # GHC builds no cross compilers, so each Mac architecture on its own runner
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: aarch64-apple-darwin, os: macos-15 }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
 
       - name: System libraries
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libncurses-dev libgmp-dev libffi-dev libnuma-dev pkg-config file
 
       - uses: haskell-actions/setup@v2
@@ -51,6 +58,9 @@ jobs:
           cabal-version: "3.12.1.0"
 
       - name: Freeze
+        # the solver needs ncursesw from pkg-config, which asciiverse/build.sh
+        # sets up on macOS; the freeze only keys the Linux cache
+        if: runner.os == 'Linux'
         run: cabal freeze -f curses -f -bear
 
       - uses: actions/cache/restore@v4
@@ -84,8 +94,11 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
 
+  # a target that fails to build is left out rather than holding back the
+  # others
   release:
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

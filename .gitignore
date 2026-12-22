@@ -2,3 +2,5 @@ dist-newstyle/
 dist-static/
 /stage/
 /dist/
+/cabal.project.local
+/av-build/
