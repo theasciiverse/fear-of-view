@@ -17,6 +17,9 @@ cp "$msys"/ucrt64/bin/pkg-config.exe "$msys"/ucrt64/bin/pkgconf.exe "$msys"/ucrt
 # asciiverse/win-compat.c added to it: what ncurses needs from MSYS2's C
 # library that GHC's toolchain lacks
 cp "$msys/ucrt64/lib/libncursesw.a" "$d/lib/libncursesw.a"
+# ncurses' intrflush() steps aside for win-compat.c's (it always fails
+# without termios)
+PATH="$msys/ucrt64/bin:$PATH" objcopy --redefine-sym intrflush=_nc_av_unused_intrflush "$d/lib/libncursesw.a"
 PATH="$msys/ucrt64/bin:$PATH" gcc -O2 -fno-stack-protector -c asciiverse/win-compat.c -o "$d/win-compat.o"
 PATH="$msys/ucrt64/bin:$PATH" ar rs "$d/lib/libncursesw.a" "$d/win-compat.o"
 cp "$d/lib/libncursesw.a" "$d/lib/libncurses.a"

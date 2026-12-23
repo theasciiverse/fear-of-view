@@ -56,12 +56,18 @@ upstream's, unchanged; it is drawn in an area of about 60x20 and plays at
   same five names. `asciiverse/win-compat.c` (ours) gives them, added
   to the ncurses archive: the hooks abort, as gcc's own do, and the two
   stat calls are UCRT's `_stat64` and `_fstat64`, the same functions
-  under their UCRT names. No Windows ARM64: GHC has no Windows ARM64
-  build. Not smoke-tested by the workflow (its test needs a pty); the
+  under their UCRT names. It also gives `intrflush()`, in place of
+  ncurses' own, which `win-ncurses.sh` renames in the archive: ncurses
+  sets a termios flag there and without termios, as on Windows, always
+  fails (its code is a FIXME), and hscurses stops on that failure while
+  starting curses; there is nothing to set in the Windows console, so it
+  succeeds. av.3's Windows archive stopped there at once
+  (`Curses[-1]:intrflush`), which the catalog's smoke test caught; from
+  v0.2.0.0-av.4. No Windows ARM64: GHC has no Windows ARM64 build. Not smoke-tested by the workflow (its test needs a pty); the
   catalog's smoke test runs it.
 - `asciiverse/build.sh`: strips `fearOfView.exe` by its full name on
   Windows, whose shells also answer `[ -f fearOfView ]` for it.
-- The macOS archives of v0.2.0.0-av.3 are those of v0.2.0.0-av.2,
+- The macOS archives of v0.2.0.0-av.3 and later are those of v0.2.0.0-av.2,
   unchanged: GitHub's Mac runners were oversubscribed and the release
   changes nothing on the Mac side (`macos-carry` in the workflow).
 - `asciiverse/smoke.py`: the smoke test (80x24, empty HOME, scratch
