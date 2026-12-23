@@ -6,7 +6,9 @@
 # Each archive holds one fearOfView binary (asciiverse/build.sh), which
 # needs no library the player's system lacks, with the licence and readme.
 # Linux x86-64 and ARM64 (static), macOS Intel and ARM (the system's
-# ncurses). No Windows yet: PATCHES.md says what was tried.
+# ncurses), Windows x86-64 (MSYS2's ncurses linked in, as .zip; GHC has no
+# Windows ARM64). The macOS archives are carried over from the previous
+# release (macos-carry) while GitHub's Mac runners are oversubscribed.
 
 name: asciiverse-release
 
@@ -35,9 +37,9 @@ jobs:
         include:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          # GHC builds no cross compilers, so each Mac architecture on its own runner
-          - { target: x86_64-apple-darwin, os: macos-15-intel }
-          - { target: aarch64-apple-darwin, os: macos-15 }
+          # GHC builds no cross compilers, so each Mac architecture on its own
+          # runner (macos-15-intel, macos-15); carried over for now (below)
+          - { target: x86_64-pc-windows-gnu, os: windows-2025 }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -80,14 +82,21 @@ jobs:
           key: ${{ matrix.target }}-${{ env.GHC }}-${{ hashFiles('cabal.project.freeze') }}
           path: ${{ steps.setup.outputs.cabal-store }}
 
+      # it needs a pty; Windows is smoke-tested by the catalog's own test
       - name: Smoke test
+        if: runner.os != 'Windows'
         run: python3 asciiverse/smoke.py stage/fearOfView
 
       - name: Package
         run: |
           # the binary sits at the top of the archive, where av looks for it
           mkdir -p dist
-          tar -czf "dist/$ID-${{ matrix.target }}.tar.gz" -C stage .
+          if [ "$RUNNER_OS" = Windows ]; then
+            objdump -p stage/fearOfView.exe | sed -n 's/^[[:space:]]*DLL Name: /  /p'
+            (cd stage && 7z a -tzip -bso0 "../dist/$ID-${{ matrix.target }}.zip" .)
+          else
+            tar -czf "dist/$ID-${{ matrix.target }}.tar.gz" -C stage .
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -96,8 +105,26 @@ jobs:
 
   # a target that fails to build is left out rather than holding back the
   # others
+  macos-carry:
+    runs-on: ubuntu-24.04
+    env:
+      PREV: v0.2.0.0-av.2
+    steps:
+      - name: macOS archives from $PREV
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download "$PREV" -R "$GITHUB_REPOSITORY" -p '*-apple-darwin*' -D dist
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-carry
+          path: dist/*
+
   release:
-    needs: build
+    needs: [build, macos-carry]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:

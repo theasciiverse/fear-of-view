@@ -5,7 +5,8 @@
 #       through asciiverse/cc-static.sh)
 #   macOS: GHC's own link against the system's ncurses
 #       (asciiverse/mac-ncurses-pc.sh)
-#   Windows: not yet (PATCHES.md says what was tried)
+#   Windows (x64; GHC has no Windows ARM64): fearOfView.exe with MSYS2's
+#       UCRT64 ncurses linked in (asciiverse/win-ncurses.sh)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -20,12 +21,18 @@ case "$(uname -s)" in
     sh asciiverse/mac-ncurses-pc.sh
     PKG_CONFIG_PATH="$root/av-build/pkgconfig" \
     cabal build -j"$jobs" --builddir=dist-static $FLAGS exe:fearOfView ;;
-  *) echo "build.sh: no Windows build yet (PATCHES.md)" >&2; exit 1 ;;
+  *)
+    sh asciiverse/win-ncurses.sh
+    PATH="$root/av-build/ncurses/bin:$PATH" PKG_CONFIG_PATH="$root/av-build/ncurses/pkgconfig" \
+    cabal build -j"$jobs" --builddir=dist-static $FLAGS exe:fearOfView ;;
 esac
 rm -rf stage
 mkdir -p stage
 cp "$(cabal list-bin --builddir=dist-static $FLAGS exe:fearOfView)" stage/
-for b in stage/fearOfView stage/fearOfView.exe; do [ -f "$b" ] && command -v strip >/dev/null && strip "$b"; done; true
+# the .exe first: Windows shells answer [ -f stage/fearOfView ] for it too
+for b in stage/fearOfView.exe stage/fearOfView; do
+  if [ -f "$b" ]; then command -v strip >/dev/null && strip "$b"; break; fi
+done
 cp COPYING README.md CHANGELOG.md stage/
 if [ "$(uname -s)" = Darwin ]; then
   otool -L stage/fearOfView
